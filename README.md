@@ -31,6 +31,8 @@ It lists every target and waits for you to type `yes`.
 | `--pdf-light` | Light background in the PDF, better for printing |
 | `--yes` | Skips the permission question |
 
+See a [sample PDF report](https://paloredteam.masonlanders.com/sample-report.pdf) with made-up results.
+
 ## Results
 
 - **FAIL:** it got through. The Traffic log shows which rule allowed it.

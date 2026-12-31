@@ -198,3 +198,8 @@ td code { white-space: nowrap; }
 .copy-btn:hover { border-color: var(--brand); }
 @media print { .copy-btn { display: none; } }
 @media (max-width: 600px) { .code-wrap pre { padding: 46px 16px 14px; } }
+/* Sample report preview */
+.sample { display: inline-block; max-width: 420px; font-weight: 600; }
+.sample img { display: block; width: 100%; height: auto; margin: 4px 0 10px; border: 1px solid var(--line-strong); border-radius: 6px; }
+.sample:hover img { border-color: var(--brand); }
+.landing-grid > :last-child:nth-child(odd) { grid-column: 1 / -1; }
