@@ -8,13 +8,13 @@ import zlib
 
 WIDTH, HEIGHT, MARGIN = 612, 792, 44
 TOP, BOTTOM = 44, 54
+BRAND = "fa582d"
 THEMES = {
     "dark": {"bg": "0f0f0f", "surface": "1a1a1a", "line": "343434", "ink": "f4f4f3", "ink2": "bdbdbb", "ink3": "8e8e8c",
-             "red": "dc3c3d", "orange": "f18a59", "yellow": "fbb315", "gray": "9aa3ad", "dim": "5d636b", "green": "53c556"},
+             "red": "dc3c3d", "orange": "f18a59", "yellow": "fbb315", "gray": "9aa3ad", "dim": "5d636b", "green": "53c556", "brand": BRAND},
     "light": {"bg": "ffffff", "surface": "f3f2ee", "line": "d5d4cf", "ink": "141414", "ink2": "4b4b4b", "ink3": "656565",
-              "red": "dc3c3d", "orange": "f18a59", "yellow": "fbb315", "gray": "8a93a0", "dim": "c2c7ce", "green": "006c10"},
+              "red": "dc3c3d", "orange": "f18a59", "yellow": "fbb315", "gray": "8a93a0", "dim": "c2c7ce", "green": "006c10", "brand": BRAND},
 }
-BRAND = "fa582d"
 CIRCLE = [(16 + 5 * math.cos(math.pi * i / 12), 16 + 5 * math.sin(math.pi * i / 12)) for i in range(25)]
 ICONS = {  # strokes on the website icons' 32 x 32 grid
     "audit": [[(9, 12), (10.5, 13.5), (13, 11)], [(16, 12), (23, 12)], [(9, 19.5), (10.5, 21), (13, 18.5)], [(16, 20), (23, 20)]],
@@ -188,10 +188,43 @@ def finding(c, item):
             c.new_page()
 
 
-def build(app, icon, title, facts, tiles, notes, heading, items, closing, light=False, more=(), plan=()):
-    """facts: (label, value). tiles: (label, count, color). items: dicts with tag, color, ref, title, rows.
-    more: extra (heading, intro, entries) sections, where an entry is an item like those or a plain string.
-    plan: (id, priority, color, action) rows for a checklist before the findings."""
+def table(c, columns, rows):
+    """Draw a grid. A cell is a list of (text, color, bold) paragraphs. The header repeats on each page."""
+    colors, size, step, pad = c.colors, 8, 11, 6
+    full = WIDTH - 2 * MARGIN
+
+    def header():
+        c.rect(MARGIN, c.y, full, 20, colors["surface"])
+        c.rect(MARGIN, c.y + 20, full, 1.5, BRAND)
+        x = MARGIN
+        for label, width in columns:
+            c.text(x + pad, c.y + 13, label, 8, colors["ink"], True)
+            x += width
+        c.y += 21.5
+
+    header()
+    for row in rows:
+        cells = [[(line, color, bold) for text, color, bold in cell for line in wrap(text, size, bold, width - 2 * pad)]
+                 for cell, (_, width) in zip(row, columns)]
+        height = max(map(len, cells)) * step + 2 * pad
+        if c.y + height > HEIGHT - BOTTOM:
+            c.new_page()
+            header()
+        x = MARGIN
+        for cell, (_, width) in zip(cells, columns):
+            for i, (line, color, bold) in enumerate(cell):
+                c.text(x + pad, c.y + pad + 8 + i * step, line, size, colors[color], bold)
+            x += width
+            if x < MARGIN + full - 1:
+                c.rect(x, c.y, 0.5, height, colors["line"])
+        c.y += height
+        c.rect(MARGIN, c.y, full, 0.5, colors["line"])
+    c.y += 8
+
+
+def build(app, icon, title, facts, tiles, notes, sections, light=False):
+    """facts: (label, value). tiles: (label, count, color). sections: (heading, intro, entries), where an entry is a
+    plain string, a card (dict with tag, color, ref, title, rows) or a table (dict with columns, rows)."""
     c = Canvas("light" if light else "dark")
     colors, full = c.colors, WIDTH - 2 * MARGIN
     c.rect(0, 0, WIDTH, 50, "000000" if not light else "141414")
@@ -229,28 +262,7 @@ def build(app, icon, title, facts, tiles, notes, heading, items, closing, light=
         for i, line in enumerate(lines):
             c.text(MARGIN + 14, c.y + 16 + i * 13, line, 9, colors["ink2"])
         c.y += height + 6
-    if plan:
-        c.room(80)
-        c.y += 8
-        c.text(MARGIN, c.y + 13, "Action plan", 14, colors["ink"], True)
-        c.y += 26
-        paragraph(c, "Work from the top. Look up an ID later in this report for the reason and the steps.", 9, colors["ink2"])
-        c.y += 4
-        for item_id, priority, color, action in plan:
-            ids, lines = wrap(item_id, 8, True, 128), wrap(action, 8.5, False, full - 222)
-            height = max(len(ids), len(lines)) * 11 + 7
-            c.room(height)
-            c.card(MARGIN + 1, c.y + 4, 8, 8, colors["bg"], colors["ink3"], r=1.5)
-            for i, line in enumerate(ids):
-                c.text(MARGIN + 18, c.y + 11 + i * 11, line, 8, colors["ink"], True)
-            c.rect(MARGIN + 152, c.y + 5, 6, 6, colors[color])
-            c.text(MARGIN + 162, c.y + 11, priority.capitalize(), 8, colors["ink3"])
-            for i, line in enumerate(lines):
-                c.text(MARGIN + 222, c.y + 11 + i * 11, line, 8.5, colors["ink2"])
-            c.y += height
-            c.rect(MARGIN, c.y - 1, full, 0.5, colors["line"])
-        c.y += 8
-    for name, intro, entries in [(heading, "", items or ["Nothing to list."])] + [m for m in more if m[2]]:
+    for name, intro, entries in [s for s in sections if s[2]]:
         c.room(130 if isinstance(entries[0], dict) else 70)
         c.y += 8
         c.text(MARGIN, c.y + 13, name, 14, colors["ink"], True)
@@ -260,16 +272,16 @@ def build(app, icon, title, facts, tiles, notes, heading, items, closing, light=
             c.y += 6
         for entry in entries:
             if isinstance(entry, dict):
-                finding(c, entry)
+                if "columns" in entry:
+                    table(c, entry["columns"], entry["rows"])
+                else:
+                    finding(c, entry)
                 continue
             c.room(14)
             c.rect(MARGIN + 2, c.y + 4.5, 4, 4, BRAND)
             paragraph(c, entry, 9, colors["ink2"], MARGIN + 14, full - 14)
             c.y += 3
         c.y += 8
-    c.y += 6
-    for text in closing:
-        paragraph(c, text, 8.5, colors["ink3"])
 
     pages = c.pages
     for number, page in enumerate(pages, 1):

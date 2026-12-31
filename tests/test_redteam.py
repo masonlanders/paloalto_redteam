@@ -99,7 +99,7 @@ class Results(unittest.TestCase):
 
 class Pdf(unittest.TestCase):
     def build(self, items):
-        return report_pdf.build("App", "redteam", "T", [("Name", "x")], [("High", 1, "red")], ["note"], "Findings", items, ["end"])
+        return report_pdf.build("App", "redteam", "T", [("Name", "x")], [("High", 1, "red")], ["note"], [("Findings", "", items)])
 
     def item(self, text):
         return {"tag": "high", "color": "red", "ref": text, "title": text, "rows": [("Where", text)]}
@@ -116,6 +116,11 @@ class Pdf(unittest.TestCase):
     def test_awkward_text(self):
         for text in ("", "x" * 9000, "word " * 6000, "\u9632\u706b\u5899 caf\u00e9 \U0001f525"):
             self.assertTrue(self.build([self.item(text)]).endswith(b"%%EOF\n"))
+
+    def test_long_table(self):
+        row = [[("PAN-ID-01", "ink", True)], [("word " * 60, "ink2", False)]]
+        data = self.build([{"columns": [("ID", 70), ("Action", 454)], "rows": [row] * 40}])
+        self.assertGreater(data.count(b"/Type /Page "), 2)
 
     def test_lines_fit(self):
         for line in report_pdf.wrap("W" * 500 + " some words " * 40, 9, False, 300):

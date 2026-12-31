@@ -173,11 +173,10 @@ def pdf_report(source, started, results, light=False):
         app="PAN-OS Red Team Check", icon="redteam", title="Red team report: from " + source,
         facts=[("Tested from", source), ("Started", started[:19].replace("T", " ") + " UTC"), ("Checks", str(len(results)))],
         tiles=[(labels[s], sum(r["status"] == s for r in results), colors[s]) for s in colors],
-        notes=["Match each result to the firewall's Traffic and Threat logs, using the start time above."],
-        heading="Results",
-        items=[{"tag": r["status"], "color": colors[r["status"]], "ref": r["target"], "title": r["check"],
-                "rows": [("Result", r["detail"])]} for s in colors for r in results if r["status"] == s],
-        closing=["This covers only the targets listed, over TCP. It is not a full penetration test."], light=light)
+        notes=["Match each result to the firewall's Traffic and Threat logs, using the start time above. "
+               "This covers only the targets listed, over TCP. It is not a full penetration test."],
+        sections=[("Results", "", [{"tag": r["status"], "color": colors[r["status"]], "ref": r["target"], "title": r["check"],
+                "rows": [("Result", r["detail"])]} for s in colors for r in results if r["status"] == s])], light=light)
 
 
 def main(argv=None):
