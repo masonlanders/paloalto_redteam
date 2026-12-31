@@ -170,7 +170,7 @@ def pdf_report(source, started, results, light=False):
     colors = {"FAIL": "red", "CHECK": "yellow", "PASS": "green"}
     labels = {"FAIL": "Got through", "CHECK": "To confirm", "PASS": "No answer"}
     return report_pdf.build(
-        app="PAN-OS Red Team Check", icon="redteam", title="Red team report: from " + source,
+        app="PAN-OS Red Team Check", icon="redteam", title="Red team report",
         facts=[("Tested from", source), ("Started", started[:19].replace("T", " ") + " UTC"), ("Checks", str(len(results)))],
         tiles=[(labels[s], sum(r["status"] == s for r in results), colors[s]) for s in colors],
         notes=["Match each result to the firewall's Traffic and Threat logs, using the start time above. "

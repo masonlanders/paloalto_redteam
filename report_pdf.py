@@ -189,7 +189,8 @@ def finding(c, item):
 
 
 def table(c, columns, rows):
-    """Draw a grid. A cell is a list of (text, color, bold) paragraphs. The header repeats on each page."""
+    """Draw a grid. A row is a list of cells, each a list of (text, color, bold) paragraphs, or a dict with title and
+    lines for a full-width band. The header repeats on each page."""
     colors, size, step, pad = c.colors, 8, 11, 6
     full = WIDTH - 2 * MARGIN
 
@@ -204,6 +205,21 @@ def table(c, columns, rows):
 
     header()
     for row in rows:
+        if isinstance(row, dict):
+            lines = [(t, 9.5, "ink", True) for t in wrap(row["title"], 9.5, True, full - 24)]
+            lines += [(t, 8, "ink2", False) for text in row["lines"] for t in wrap(text, 8, False, full - 24)]
+            height = len(lines) * 12 + 14
+            # Keep the band with at least the first row below it.
+            if c.y + height + 70 > HEIGHT - BOTTOM:
+                c.new_page()
+                header()
+            c.rect(MARGIN, c.y, full, height, colors["surface"])
+            c.rect(MARGIN, c.y, 3, height, BRAND)
+            for i, (line, points, color, bold) in enumerate(lines):
+                c.text(MARGIN + 12, c.y + 16 + i * 12, line, points, colors[color], bold)
+            c.y += height
+            c.rect(MARGIN, c.y, full, 0.5, colors["line"])
+            continue
         cells = [[(line, color, bold) for text, color, bold in cell for line in wrap(text, size, bold, width - 2 * pad)]
                  for cell, (_, width) in zip(row, columns)]
         height = max(map(len, cells)) * step + 2 * pad
@@ -222,54 +238,68 @@ def table(c, columns, rows):
     c.y += 8
 
 
+def centered(c, y, text, size, color, bold=False):
+    c.text((WIDTH - text_width(text, size, bold)) / 2, y, text, size, color, bold)
+
+
+def cover(c, app, icon, title, facts, tiles, notes):
+    colors, full = c.colors, WIDTH - 2 * MARGIN
+    c.rect(0, 0, WIDTH, 6, BRAND)
+    c.icon(icon, WIDTH / 2 - 40, 104, 80)
+    centered(c, 208, app, 12, colors["ink3"], True)
+    c.y = 222
+    for line in wrap(title, 30, True, full):
+        centered(c, c.y + 28, line, 30, colors["ink"], True)
+        c.y += 36
+    c.rect(WIDTH / 2 - 24, c.y + 12, 48, 3, BRAND)
+    c.y += 40
+
+    # Labels end and values start on either side of one line, so the block sits in the middle of the page.
+    rows = [(label, wrap(value, 11, True, 250)[:3]) for label, value in facts]
+    label_w = max(text_width(label, 11) for label, _ in rows)
+    value_w = max(text_width(line, 11, True) for _, lines in rows for line in lines)
+    left = (WIDTH - label_w - 18 - value_w) / 2
+    for label, lines in rows:
+        c.text(left + label_w - text_width(label, 11), c.y + 11, label, 11, colors["ink3"])
+        for line in lines:
+            c.text(left + label_w + 18, c.y + 11, line, 11, colors["ink"], True)
+            c.y += 16
+        c.y += 6
+    c.y += 26
+
+    gap, count = 8, len(tiles)
+    w = min(98, (full - gap * (count - 1)) / count)
+    x = (WIDTH - count * w - gap * (count - 1)) / 2
+    for label, number, color in tiles:
+        c.card(x, c.y, w, 66, colors["surface"], colors["line"])
+        c.text(x + (w - text_width(str(number), 24, True)) / 2, c.y + 33, str(number), 24, colors["ink"], True)
+        label_w = text_width(label, 9) + 11
+        c.rect(x + (w - label_w) / 2, c.y + 46.5, 7, 7, colors[color])
+        c.text(x + (w - label_w) / 2 + 11, c.y + 53.5, label, 9, colors["ink2"])
+        x += w + gap
+    c.y += 92
+    for note in notes:
+        for line in wrap(note, 9, False, 400):
+            centered(c, c.y + 9, line, 9, colors["ink3"])
+            c.y += 13
+        c.y += 7
+
+
 def build(app, icon, title, facts, tiles, notes, sections, light=False):
     """facts: (label, value). tiles: (label, count, color). sections: (heading, intro, entries), where an entry is a
     plain string, a card (dict with tag, color, ref, title, rows) or a table (dict with columns, rows)."""
     c = Canvas("light" if light else "dark")
     colors, full = c.colors, WIDTH - 2 * MARGIN
-    c.rect(0, 0, WIDTH, 50, "000000" if not light else "141414")
-    c.rect(0, 50, WIDTH, 3, BRAND)
-    c.icon(icon, MARGIN - 3, 11, 28)
-    c.text(MARGIN + 32, 30, app, 13, "f4f4f3", True)
-
-    c.y = 78
-    for line in wrap(title, 22, True, full):
-        c.text(MARGIN, c.y + 20, line, 22, colors["ink"], True)
-        c.y += 27
-    c.y += 8
-    for label, value in facts:
-        c.room(14)
-        c.text(MARGIN, c.y + 9, label, 9, colors["ink3"], True)
-        paragraph(c, value, 9, colors["ink2"], MARGIN + 92, full - 92)
-    c.y += 10
-
-    gap, count = 8, len(tiles)
-    w = (full - gap * (count - 1)) / count
-    for i, (label, number, color) in enumerate(tiles):
-        x = MARGIN + i * (w + gap)
-        c.card(x, c.y, w, 54, colors["surface"], colors["line"])
-        c.rect(x + 12, c.y + 37, 7, 7, colors[color])
-        c.text(x + 12, c.y + 28, str(number), 20, colors["ink"], True)
-        c.text(x + 24, c.y + 43.5, label, 8.5, colors["ink2"])
-    c.y += 70
-
-    for note in notes:
-        lines = wrap(note, 9, False, full - 26)
-        height = len(lines) * 13 + 14
-        c.room(height)
-        c.rect(MARGIN, c.y, full, height, colors["surface"])
-        c.rect(MARGIN, c.y, 3, height, BRAND)
-        for i, line in enumerate(lines):
-            c.text(MARGIN + 14, c.y + 16 + i * 13, line, 9, colors["ink2"])
-        c.y += height + 6
+    cover(c, app, icon, title, facts, tiles, notes)
     for name, intro, entries in [s for s in sections if s[2]]:
-        c.room(130 if isinstance(entries[0], dict) else 70)
-        c.y += 8
-        c.text(MARGIN, c.y + 13, name, 14, colors["ink"], True)
-        c.y += 26
+        c.new_page()
+        c.icon(icon, MARGIN - 3, c.y - 4, 24)
+        c.text(MARGIN + 28, c.y + 14, name, 17, colors["ink"], True)
+        c.rect(MARGIN, c.y + 27, full, 2, BRAND)
+        c.y += 42
         if intro:
             paragraph(c, intro, 9, colors["ink2"])
-            c.y += 6
+            c.y += 8
         for entry in entries:
             if isinstance(entry, dict):
                 if "columns" in entry:
@@ -278,10 +308,9 @@ def build(app, icon, title, facts, tiles, notes, sections, light=False):
                     finding(c, entry)
                 continue
             c.room(14)
-            c.rect(MARGIN + 2, c.y + 4.5, 4, 4, BRAND)
-            paragraph(c, entry, 9, colors["ink2"], MARGIN + 14, full - 14)
-            c.y += 3
-        c.y += 8
+            c.rect(MARGIN + 2, c.y + 5, 4, 4, BRAND)
+            paragraph(c, entry, 9.5, colors["ink2"], MARGIN + 16, full - 16)
+            c.y += 6
 
     pages = c.pages
     for number, page in enumerate(pages, 1):
@@ -291,7 +320,7 @@ def build(app, icon, title, facts, tiles, notes, sections, light=False):
         label = "Page %d of %d" % (number, len(pages))
         c.text(WIDTH - MARGIN - text_width(label, 7.5), HEIGHT - 23, label, 7.5, colors["ink3"])
     c.pages = pages
-    return c.save(title)
+    return c.save("%s: %s" % (title, facts[0][1]))
 
 
 def write_private(path, data):
