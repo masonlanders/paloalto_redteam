@@ -188,8 +188,10 @@ def finding(c, item):
             c.new_page()
 
 
-def build(app, icon, title, facts, tiles, notes, heading, items, closing, light=False):
-    """facts: (label, value). tiles: (label, count, color). items: dicts with tag, color, ref, title, rows."""
+def build(app, icon, title, facts, tiles, notes, heading, items, closing, light=False, more=(), plan=()):
+    """facts: (label, value). tiles: (label, count, color). items: dicts with tag, color, ref, title, rows.
+    more: extra (heading, intro, entries) sections, where an entry is an item like those or a plain string.
+    plan: (id, priority, color, action) rows for a checklist before the findings."""
     c = Canvas("light" if light else "dark")
     colors, full = c.colors, WIDTH - 2 * MARGIN
     c.rect(0, 0, WIDTH, 50, "000000" if not light else "141414")
@@ -227,14 +229,44 @@ def build(app, icon, title, facts, tiles, notes, heading, items, closing, light=
         for i, line in enumerate(lines):
             c.text(MARGIN + 14, c.y + 16 + i * 13, line, 9, colors["ink2"])
         c.y += height + 6
-    c.room(120)
-    c.y += 8
-    c.text(MARGIN, c.y + 13, heading, 14, colors["ink"], True)
-    c.y += 26
-    for item in items:
-        finding(c, item)
-    if not items:
-        paragraph(c, "Nothing to list.", 10, colors["ink2"])
+    if plan:
+        c.room(80)
+        c.y += 8
+        c.text(MARGIN, c.y + 13, "Action plan", 14, colors["ink"], True)
+        c.y += 26
+        paragraph(c, "Work from the top. Look up an ID later in this report for the reason and the steps.", 9, colors["ink2"])
+        c.y += 4
+        for item_id, priority, color, action in plan:
+            ids, lines = wrap(item_id, 8, True, 128), wrap(action, 8.5, False, full - 222)
+            height = max(len(ids), len(lines)) * 11 + 7
+            c.room(height)
+            c.card(MARGIN + 1, c.y + 4, 8, 8, colors["bg"], colors["ink3"], r=1.5)
+            for i, line in enumerate(ids):
+                c.text(MARGIN + 18, c.y + 11 + i * 11, line, 8, colors["ink"], True)
+            c.rect(MARGIN + 152, c.y + 5, 6, 6, colors[color])
+            c.text(MARGIN + 162, c.y + 11, priority.capitalize(), 8, colors["ink3"])
+            for i, line in enumerate(lines):
+                c.text(MARGIN + 222, c.y + 11 + i * 11, line, 8.5, colors["ink2"])
+            c.y += height
+            c.rect(MARGIN, c.y - 1, full, 0.5, colors["line"])
+        c.y += 8
+    for name, intro, entries in [(heading, "", items or ["Nothing to list."])] + [m for m in more if m[2]]:
+        c.room(130 if isinstance(entries[0], dict) else 70)
+        c.y += 8
+        c.text(MARGIN, c.y + 13, name, 14, colors["ink"], True)
+        c.y += 26
+        if intro:
+            paragraph(c, intro, 9, colors["ink2"])
+            c.y += 6
+        for entry in entries:
+            if isinstance(entry, dict):
+                finding(c, entry)
+                continue
+            c.room(14)
+            c.rect(MARGIN + 2, c.y + 4.5, 4, 4, BRAND)
+            paragraph(c, entry, 9, colors["ink2"], MARGIN + 14, full - 14)
+            c.y += 3
+        c.y += 8
     c.y += 6
     for text in closing:
         paragraph(c, text, 8.5, colors["ink3"])
