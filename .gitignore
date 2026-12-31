@@ -1,0 +1,5 @@
+.DS_Store
+_site/
+__pycache__/
+# Results describe your network.
+*.json

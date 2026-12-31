@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PAN-OS Red Team Check</title>
+  <meta name="description" content="A free script that tests from the network whether your own Palo Alto Networks firewall blocks what it should. No exploits, no password guessing.">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#141414">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://paloredteam.masonlanders.com/">
+  <meta property="og:title" content="PAN-OS Red Team Check">
+  <meta property="og:description" content="A free script that tests from the network whether your own Palo Alto Networks firewall blocks what it should. No exploits, no password guessing.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types 'none'">
+  <meta name="referrer" content="no-referrer">
+  <script src="js/theme.js?v=__BUILD__"></script>
+  <link rel="stylesheet" href="css/styles.css?v=__BUILD__">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='5' width='26' height='22' rx='4' fill='%23fa582d'/%3E%3Cpath d='M21 16a5 5 0 1 1-10 0 5 5 0 0 1 10 0zM16 8.5v4M16 19.5v4M8.5 16h4M19.5 16h4' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+</head>
+<body>
+  <header class="topbar"><div class="topbar-inner">
+    <a class="brand" href="./"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="5" width="26" height="22" rx="4"/><path class="lines" d="M21 16a5 5 0 1 1-10 0 5 5 0 0 1 10 0zM16 8.5v4M16 19.5v4M8.5 16h4M19.5 16h4"/></svg><span>PAN-OS Red Team Check</span></a>
+    <div class="topbar-meta"><button type="button" id="theme-toggle" class="theme-btn" aria-label="Switch color mode" title="Switch color mode">
+          <svg class="sun" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1"/></svg>
+          <svg class="moon" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 9.6A5.5 5.5 0 0 1 6.4 2.5a5.5 5.5 0 1 0 7.1 7.1z"/></svg>
+        </button></div>
+  </div></header>
+  <main class="landing-inner">
+    <div class="hero">
+      <p class="eyebrow">Safe tests from an attacker's position</p>
+      <h1>Does your Palo Alto firewall block what you think it does?</h1>
+      <p class="lede">A script you run on your own computer, with no firewall login. It tries connections that should be blocked and reports what got through. It doesn't use exploits, guess passwords or scan ranges.</p>
+      <div class="cta-row"><a class="btn-primary" href="https://github.com/masonlanders/paloalto_redteam">Get it on GitHub <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a><a class="btn-ghost" href="#safety">Use it safely</a><span class="cta-note">Free, MIT licensed, needs only Python 3.9+</span></div>
+    </div>
+    <ol class="steps" aria-label="How it works"><li class="card"><span class="step-n">1</span><h3>Join a network</h3><p>Start where an attacker might, such as your guest Wi-Fi.</p></li><li class="card"><span class="step-n">2</span><h3>List what should be blocked</h3><p>The script shows every target and waits for you to type yes.</p></li><li class="card"><span class="step-n">3</span><h3>Compare with the logs</h3><p>Match each result to the firewall's Traffic and Threat logs.</p></li></ol>
+    <section class="card block" id="start"><h2>Start with your guest Wi-Fi</h2><p>Connect to the guest network. Use its gateway address for <code>--firewall</code>, and a device on your main network for <code>--blocked</code>. Pick a device and port you know work from the main network, or a pass means nothing.</p><pre tabindex="0"><code>git clone https://github.com/masonlanders/paloalto_redteam.git
+cd paloalto_redteam
+python3 redteam.py --from guest \
+  --firewall 192.168.20.1 \
+  --blocked 192.168.10.5:445 \
+  --blocked 192.168.10.5:22</code></pre></section><section class="card block" id="results"><h2>Read the results</h2><div class="table-wrap"><table><tr><th>Result</th><th>Meaning</th></tr><tr><td><code>FAIL</code></td><td>It got through. Find the session in the Traffic log to see which rule allowed it.</td></tr><tr><td><code>CHECK</code></td><td>The result could mean more than one thing. The line says what to look for in the logs.</td></tr><tr><td><code>PASS</code></td><td>No answer. That usually means the firewall dropped it, but a device that is switched off looks the same.</td></tr></table></div><p>If a blocked attempt isn't in the log at all, turn on logging for the interzone-default rule. An attack you can't see is a finding too.</p></section><section class="card block" id="more"><h2>More tests</h2><h3>Outbound ports</h3><p>Run something that listens on a server you own outside your network, then see whether your firewall lets you reach a port it should block. Public addresses need <code>--allow-public</code>.</p><pre tabindex="0"><code>python3 redteam.py --from lan --allow-public --egress your-server.example:4444</code></pre><h3>Virus blocking</h3><p>Put the <a href="https://www.eicar.org/download-anti-malware-testfile/">EICAR test file</a> on your own outside server over plain HTTP and see whether it arrives. It is a harmless file that antivirus products agree to detect.</p><pre tabindex="0"><code>python3 redteam.py --from lan --allow-public --eicar-url http://your-server.example/eicar.com</code></pre><h3>From the internet</h3><p>Run the script from a server you rent, or a laptop on a phone hotspot, against your own public address. This shows whether the admin page or VPN portal is visible to everyone.</p><pre tabindex="0"><code>python3 redteam.py --from internet --allow-public --firewall your-public-address</code></pre></section><section id="safety"><h2>Use it safely</h2><ul class="honest"><li><strong>Only test networks you own</strong> or have written permission to test. Testing someone else's can be a crime, even if nothing breaks. Work, school and shared networks count as someone else's.</li><li><strong>Pick a quiet time.</strong> The traffic is light, but your firewall may send alerts or block your computer's address for a while. Tell anyone who watches the logs.</li><li><strong>Check the rules of any rented server</strong> before you use it for outside tests, and use only your own.</li><li><strong>Never weaken the firewall to make a test run.</strong> If the test is blocked, that is the result.</li><li><strong>The EICAR file is harmless, but it sets off antivirus.</strong> The script reads it in memory and doesn't save it. Expect an alert, and remove the file from your server afterwards.</li><li><strong>Keep results private.</strong> They show what is reachable on your network.</li></ul></section><div class="landing-grid"><section class="card block" id="guards"><h2>Built-in limits</h2><ul class="points"><li>Private addresses only, unless you add <code>--allow-public</code></li><li>Every target is named one by one: no ranges</li><li>50 checks at most per run, with a pause between them</li><li>Nothing is sent until you type yes</li><li>No exploits, password attempts or changes to the firewall</li></ul></section><section class="card block" id="limits"><h2>What it doesn't do</h2><ul class="points"><li>It isn't a full penetration test. A clean run covers only what you listed.</li><li>It tests TCP only, not UDP or IPv6-specific rules.</li><li>It doesn't test for known vulnerabilities. Use the <a href="https://paloalto.masonlanders.com/">PAN-OS Advisory Check</a> for that.</li></ul></section></div><section class="card block" id="next"><h2>Find out why something got through</h2><p>The <a href="https://paloaudit.masonlanders.com/">PAN-OS Config Audit</a> reads the firewall's configuration and points to the rule or setting to fix.</p></section>
+  </main>
+  <footer class="site-footer"><div class="site-footer-inner">
+    <p>An independent project, not affiliated with Palo Alto Networks. Provided as is, with no warranty. Only test equipment you own or have written permission to test.</p>
+    <nav class="footer-links" aria-label="Related links">
+      <a href="https://github.com/masonlanders/paloalto_redteam" target="_blank" rel="noopener noreferrer">GitHub ↗</a><a href="https://github.com/masonlanders/paloalto_redteam/issues/new" target="_blank" rel="noopener noreferrer">Report a problem ↗</a>
+      <a href="https://paloaudit.masonlanders.com/" target="_blank" rel="noopener noreferrer">PAN-OS Config Audit ↗</a><a href="https://paloalto.masonlanders.com/" target="_blank" rel="noopener noreferrer">PAN-OS Advisory Check ↗</a>
+    </nav>
+  </div></footer>
+</body>
+</html>
