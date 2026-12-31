@@ -2,6 +2,8 @@
 
 **<https://paloredteam.masonlanders.com>**
 
+Built by [Mason Landers](https://masonlanders.com), network security engineer.
+
 A script that tests, from the network and with no firewall login, whether your own Palo Alto Networks firewall blocks what it should. It makes ordinary connections only: no exploits, password guessing or range scans. It needs only Python 3.9 or newer.
 
 **Only test networks you own or have written permission to test.** Not affiliated with Palo Alto Networks.

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://paloredteam.masonlanders.com/sitemap.xml
