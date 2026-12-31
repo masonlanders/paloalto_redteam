@@ -43,6 +43,7 @@ Exit code: `0` nothing got through, `1` something did, `2` the test did not run.
 
 ## Use it safely
 
+- **You don't have to take our word for it.** [All of the code is public](https://github.com/masonlanders/paloalto_redteam), so you can read exactly what it does before you run it. It connects only to the targets it lists on screen before you type yes.
 - **Only test networks you own** or have written permission to test. Testing someone else's can be a crime, even if nothing breaks. Work, school and shared networks count as someone else's.
 - **Pick a quiet time.** The traffic is light, but your firewall may send alerts or block your computer's address for a while. Tell anyone who watches the logs.
 - **Check the rules of any rented server** before you use it for outside tests, and use only your own.
