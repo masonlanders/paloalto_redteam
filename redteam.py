@@ -19,6 +19,8 @@ import time
 import urllib.parse
 from datetime import datetime, timezone
 
+import report_pdf
+
 ADMIN_PORTS = [22, 23, 80, 443]
 MAX_CHECKS = 50
 PAUSE = 0.2
@@ -164,6 +166,20 @@ def build_plan(args):
     return plan
 
 
+def pdf_report(source, started, results, light=False):
+    colors = {"FAIL": "red", "CHECK": "yellow", "PASS": "green"}
+    labels = {"FAIL": "Got through", "CHECK": "To confirm", "PASS": "No answer"}
+    return report_pdf.build(
+        app="PAN-OS Red Team Check", icon="redteam", title="Red team report: from " + source,
+        facts=[("Tested from", source), ("Started", started[:19].replace("T", " ") + " UTC"), ("Checks", str(len(results)))],
+        tiles=[(labels[s], sum(r["status"] == s for r in results), colors[s]) for s in colors],
+        notes=["Match each result to the firewall's Traffic and Threat logs, using the start time above."],
+        heading="Results",
+        items=[{"tag": r["status"], "color": colors[r["status"]], "ref": r["target"], "title": r["check"],
+                "rows": [("Result", r["detail"])]} for s in colors for r in results if r["status"] == s],
+        closing=["This covers only the targets listed, over TCP. It is not a full penetration test."], light=light)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Check whether your PAN-OS firewall blocks what it should.")
     parser.add_argument("--from", dest="source", default="unnamed", metavar="NAME", help="label for the network you are on, such as guest")
@@ -174,7 +190,11 @@ def main(argv=None):
     parser.add_argument("--allow-public", action="store_true", help="allow public addresses that you own")
     parser.add_argument("--yes", action="store_true", help="skip the permission question")
     parser.add_argument("--json", metavar="FILE", help="also save the results")
+    parser.add_argument("--pdf", metavar="FILE.pdf", help="also save a PDF report")
+    parser.add_argument("--pdf-light", action="store_true", help="use a light background in the PDF, better for printing")
     args = parser.parse_args(argv)
+    if args.pdf and not args.pdf.lower().endswith(".pdf"):
+        parser.error("the --pdf file name must end in .pdf")
     try:
         plan = build_plan(args)
     except TargetError as exc:
@@ -212,6 +232,13 @@ def main(argv=None):
         except OSError as exc:
             print("Could not save the results: %s" % exc, file=sys.stderr)
             return 2
+    if args.pdf:
+        try:
+            report_pdf.write_private(args.pdf, pdf_report(args.source, started, results, args.pdf_light))
+        except OSError as exc:
+            print("Could not save the PDF: %s" % exc, file=sys.stderr)
+            return 2
+        print("Saved PDF report: " + args.pdf)
     return 1 if counts["FAIL"] else 0
 
 

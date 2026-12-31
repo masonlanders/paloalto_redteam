@@ -3,3 +3,4 @@ _site/
 __pycache__/
 # Results describe your network.
 *.json
+*.pdf

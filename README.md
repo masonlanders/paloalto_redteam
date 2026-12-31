@@ -27,6 +27,8 @@ It lists every target and waits for you to type `yes`.
 | `--allow-public` | Allows public addresses that you own |
 | `--from NAME` | Label for the network you are on |
 | `--json FILE` | Saves the results |
+| `--pdf FILE.pdf` | Also save a PDF report styled like the website |
+| `--pdf-light` | Light background in the PDF, better for printing |
 | `--yes` | Skips the permission question |
 
 ## Results
@@ -51,6 +53,8 @@ Exit code: `0` nothing got through, `1` something did, `2` the test did not run.
 Not a full penetration test: it covers only the targets you list, over TCP. For known vulnerabilities, use the [PAN-OS Advisory Check](https://paloalto.masonlanders.com). To find the rule behind a failure, use the [PAN-OS Config Audit](https://github.com/masonlanders/paloalto_audit).
 
 ## Development
+
+`report_pdf.py` is shared by both projects. Keep the two copies identical.
 
 ```sh
 python3 -m unittest discover -s tests

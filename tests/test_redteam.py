@@ -5,12 +5,14 @@ import io
 import os
 import socket
 import sys
+import tempfile
 import threading
 import unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import redteam
+import report_pdf
 
 
 def options(**kw):
@@ -93,6 +95,44 @@ class Results(unittest.TestCase):
         finally:
             server.shutdown()
             server.server_close()
+
+
+class Pdf(unittest.TestCase):
+    def build(self, items):
+        return report_pdf.build("App", "redteam", "T", [("Name", "x")], [("High", 1, "red")], ["note"], "Findings", items, ["end"])
+
+    def item(self, text):
+        return {"tag": "high", "color": "red", "ref": text, "title": text, "rows": [("Where", text)]}
+
+    def test_file_structure(self):
+        data = self.build([self.item("rule (a) \\ b")] * 30)
+        start = int(data.rsplit(b"startxref\n", 1)[1].split()[0])
+        self.assertTrue(data[start:].startswith(b"xref"))
+        offsets = [int(line[:10]) for line in data[start:].split(b"\n") if line.endswith(b" n ")]
+        for number, offset in enumerate(offsets, 1):
+            self.assertTrue(data[offset:].startswith(b"%d 0 obj" % number))
+        self.assertGreater(data.count(b"/Type /Page "), 1)
+
+    def test_awkward_text(self):
+        for text in ("", "x" * 9000, "word " * 6000, "\u9632\u706b\u5899 caf\u00e9 \U0001f525"):
+            self.assertTrue(self.build([self.item(text)]).endswith(b"%%EOF\n"))
+
+    def test_lines_fit(self):
+        for line in report_pdf.wrap("W" * 500 + " some words " * 40, 9, False, 300):
+            self.assertLessEqual(report_pdf.text_width(line, 9), 300)
+
+    def test_saved_after_a_run(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch("socket.create_connection", side_effect=socket.timeout):
+            path = os.path.join(folder, "r.pdf")
+            self.assertEqual(run(["--blocked", "10.0.0.1:445", "--yes", "--pdf", path])[0], 0)
+            with open(path, "rb") as handle:
+                self.assertTrue(handle.read().startswith(b"%PDF-"))
+            self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
+
+    def test_wrong_file_type_stops_before_testing(self):
+        with mock.patch("redteam.probe") as probe, self.assertRaises(SystemExit):
+            run(["--blocked", "10.0.0.1:445", "--yes", "--pdf", "notes.txt"])
+        probe.assert_not_called()
 
 
 if __name__ == "__main__":
