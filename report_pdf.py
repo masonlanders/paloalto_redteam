@@ -2,6 +2,7 @@
 
 The same file is used by paloalto_audit and paloalto_redteam. Keep the two copies identical.
 """
+import math
 import os
 import zlib
 
@@ -13,6 +14,17 @@ THEMES = {
              "red": "dc3c3d", "orange": "f18a59", "yellow": "fbb315", "gray": "9aa3ad", "dim": "5d636b", "green": "53c556", "brand": BRAND},
     "light": {"bg": "ffffff", "surface": "f3f2ee", "line": "d5d4cf", "ink": "141414", "ink2": "4b4b4b", "ink3": "656565",
               "red": "dc3c3d", "orange": "f18a59", "yellow": "fbb315", "gray": "8a93a0", "dim": "c2c7ce", "green": "006c10", "brand": BRAND},
+}
+
+
+def ring(x, y, radius):
+    return [(x + radius * math.cos(math.pi * i / 24), y + radius * math.sin(math.pi * i / 24)) for i in range(49)]
+
+
+ICONS = {  # (line width, points) on the website icons' 32 x 32 grid
+    "audit": [(2.4, ring(14.8, 14.8, 6)), (2.4, [(19.2, 19.2), (23.4, 23.4)]), (2, [(12.2, 15), (14.1, 16.9), (17.5, 13.1)])],
+    "redteam": [(2.4, ring(16, 16, 5)), (2.4, [(16, 8.5), (16, 12.5)]), (2.4, [(16, 19.5), (16, 23.5)]),
+                (2.4, [(8.5, 16), (12.5, 16)]), (2.4, [(19.5, 16), (23.5, 16)])],
 }
 # Character widths of the built-in PDF fonts for ASCII 32 to 126, in 1/1000 of the font size.
 REGULAR = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278] + [556] * 10 + [
@@ -92,6 +104,13 @@ class Canvas:
         raw = value.encode("cp1252", "replace").replace(b"\\", b"\\\\").replace(b"(", b"\\(").replace(b")", b"\\)")
         self.draw("BT /%s %.2f Tf %s rg %.2f %.2f Td (%s) Tj ET" % (
             "B" if bold else "R", size, rgb(color), x, HEIGHT - y, raw.decode("latin-1")))
+
+    def icon(self, name, x, y, size):
+        s = size / 32
+        self.card(x + 3 * s, y + 5 * s, 26 * s, 22 * s, BRAND, r=4 * s)
+        for width, stroke in ICONS[name]:
+            points = ["%.2f %.2f" % (x + px * s, HEIGHT - y - py * s) for px, py in stroke]
+            self.draw("1 1 1 RG %.2f w 1 J 1 j %s m %s S" % (width * s, points[0], " ".join(p + " l" for p in points[1:])))
 
     def room(self, height):
         if self.y + height > HEIGHT - BOTTOM:
@@ -228,18 +247,19 @@ def centered(c, y, text, size, color, bold=False):
     c.text((WIDTH - text_width(text, size, bold)) / 2, y, text, size, color, bold)
 
 
-def cover(c, app, title, facts, tiles, notes):
+def cover(c, app, icon, title, facts, tiles, notes):
     colors, box = c.colors, 400
     left = (WIDTH - box) / 2
     c.rect(0, 0, WIDTH, 6, BRAND)
+    c.icon(icon, WIDTH / 2 - 36, 84, 72)
     # Letter-spaced small capitals, then the title between two thin rules.
     label, gap = app.upper(), 2.2
     x = (WIDTH - text_width(label, 10, True) - gap * (len(label) - 1)) / 2
     for char in label:
-        c.text(x, 150, char, 10, colors["ink3"], True)
+        c.text(x, 178, char, 10, colors["ink3"], True)
         x += text_width(char, 10, True) + gap
-    c.rect(left, 172, box, 0.75, colors["line"])
-    c.y = 188
+    c.rect(left, 198, box, 0.75, colors["line"])
+    c.y = 214
     for line in wrap(title, 32, True, box + 80):
         centered(c, c.y + 30, line, 32, colors["ink"], True)
         c.y += 38
@@ -273,13 +293,13 @@ def cover(c, app, title, facts, tiles, notes):
         c.y += 6
 
 
-def build(app, title, facts, tiles, notes, sections, light=False):
+def build(app, icon, title, facts, tiles, notes, sections, light=False):
     """Each section starts on a new page, unless a fourth value of True lets it share the previous one.
     facts: (label, value). tiles: (label, count, color). sections: (heading, intro, entries), where an entry is a
     plain string, a card (dict with tag, color, ref, title, rows) or a table (dict with columns, rows)."""
     c = Canvas("light" if light else "dark")
     colors, full = c.colors, WIDTH - 2 * MARGIN
-    cover(c, app, title, facts, tiles, notes)
+    cover(c, app, icon, title, facts, tiles, notes)
     c.y = HEIGHT  # the first section starts on a new page
     for name, intro, entries, *share_page in [s for s in sections if s[2]]:
         if share_page and c.y + 130 <= HEIGHT - BOTTOM:
