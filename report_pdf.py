@@ -247,19 +247,20 @@ def centered(c, y, text, size, color, bold=False):
     c.text((WIDTH - text_width(text, size, bold)) / 2, y, text, size, color, bold)
 
 
-def cover(c, app, icon, title, facts, tiles, notes):
+def cover(c, app, icon, title, facts, tiles, notes, grade=None):
     colors, box = c.colors, 400
     left = (WIDTH - box) / 2
     c.rect(0, 0, WIDTH, 6, BRAND)
-    c.icon(icon, WIDTH / 2 - 36, 84, 72)
+    top = 36 if grade else 84  # the grade needs the extra room
+    c.icon(icon, WIDTH / 2 - 36, top, 72)
     # Letter-spaced small capitals, then the title between two thin rules.
     label, gap = app.upper(), 2.2
     x = (WIDTH - text_width(label, 10, True) - gap * (len(label) - 1)) / 2
     for char in label:
-        c.text(x, 178, char, 10, colors["ink3"], True)
+        c.text(x, top + 94, char, 10, colors["ink3"], True)
         x += text_width(char, 10, True) + gap
-    c.rect(left, 198, box, 0.75, colors["line"])
-    c.y = 214
+    c.rect(left, top + 114, box, 0.75, colors["line"])
+    c.y = top + 130
     for line in wrap(title, 32, True, box + 80):
         centered(c, c.y + 30, line, 32, colors["ink"], True)
         c.y += 38
@@ -268,16 +269,27 @@ def cover(c, app, icon, title, facts, tiles, notes):
     c.rect(WIDTH / 2 - 30, c.y - 1, 60, 2.5, BRAND)
     c.y += 34
 
+    if grade:
+        letter, color, reason = grade
+        c.y -= 14
+        centered(c, c.y + 9, "Overall grade", 9, colors["ink3"])
+        centered(c, c.y + 62, letter, 60, colors[color], True)
+        centered(c, c.y + 82, reason, 10.5, colors["ink2"])
+        c.y += 104
+
+    # Close the gaps when a long set of notes would otherwise run into the footer.
+    crowded = grade and sum(len(wrap(note, 8.5, False, box)) * 12.5 + 6 for note in notes) > 70
+    gap = 5 if crowded else 8
     for label, value in facts:
         lines = wrap(value, 11, True, box - 150)[:3]
         c.text(left, c.y + 12, label, 11, colors["ink3"])
         for line in lines:
             c.text(left + box - text_width(line, 11, True), c.y + 12, line, 11, colors["ink"], True)
             c.y += 15
-        c.y += 8
+        c.y += gap
         c.rect(left, c.y, box, 0.5, colors["line"])
-        c.y += 8
-    c.y += 26
+        c.y += gap
+    c.y += 10 if crowded else 26
 
     w = box / len(tiles)
     for i, (label, number, color) in enumerate(tiles):
@@ -293,13 +305,13 @@ def cover(c, app, icon, title, facts, tiles, notes):
         c.y += 6
 
 
-def build(app, icon, title, facts, tiles, notes, sections, light=False):
+def build(app, icon, title, facts, tiles, notes, sections, light=False, grade=None):
     """Each section starts on a new page, unless a fourth value of True lets it share the previous one.
-    facts: (label, value). tiles: (label, count, color). sections: (heading, intro, entries), where an entry is a
+    grade: (letter, color, reason), if there is one. facts: (label, value). tiles: (label, count, color). sections: (heading, intro, entries), where an entry is a
     plain string, a card (dict with tag, color, ref, title, rows) or a table (dict with columns, rows)."""
     c = Canvas("light" if light else "dark")
     colors, full = c.colors, WIDTH - 2 * MARGIN
-    cover(c, app, icon, title, facts, tiles, notes)
+    cover(c, app, icon, title, facts, tiles, notes, grade)
     c.y = HEIGHT  # the first section starts on a new page
     for name, intro, entries, *share_page in [s for s in sections if s[2]]:
         if share_page and c.y + 130 <= HEIGHT - BOTTOM:
