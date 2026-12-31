@@ -2,7 +2,6 @@
 
 The same file is used by paloalto_audit and paloalto_redteam. Keep the two copies identical.
 """
-import math
 import os
 import zlib
 
@@ -14,11 +13,6 @@ THEMES = {
              "red": "dc3c3d", "orange": "f18a59", "yellow": "fbb315", "gray": "9aa3ad", "dim": "5d636b", "green": "53c556", "brand": BRAND},
     "light": {"bg": "ffffff", "surface": "f3f2ee", "line": "d5d4cf", "ink": "141414", "ink2": "4b4b4b", "ink3": "656565",
               "red": "dc3c3d", "orange": "f18a59", "yellow": "fbb315", "gray": "8a93a0", "dim": "c2c7ce", "green": "006c10", "brand": BRAND},
-}
-CIRCLE = [(16 + 5 * math.cos(math.pi * i / 12), 16 + 5 * math.sin(math.pi * i / 12)) for i in range(25)]
-ICONS = {  # strokes on the website icons' 32 x 32 grid
-    "audit": [[(9, 12), (10.5, 13.5), (13, 11)], [(16, 12), (23, 12)], [(9, 19.5), (10.5, 21), (13, 18.5)], [(16, 20), (23, 20)]],
-    "redteam": [CIRCLE, [(16, 8.5), (16, 12.5)], [(16, 19.5), (16, 23.5)], [(8.5, 16), (12.5, 16)], [(19.5, 16), (23.5, 16)]],
 }
 # Character widths of the built-in PDF fonts for ASCII 32 to 126, in 1/1000 of the font size.
 REGULAR = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278] + [556] * 10 + [
@@ -98,14 +92,6 @@ class Canvas:
         raw = value.encode("cp1252", "replace").replace(b"\\", b"\\\\").replace(b"(", b"\\(").replace(b")", b"\\)")
         self.draw("BT /%s %.2f Tf %s rg %.2f %.2f Td (%s) Tj ET" % (
             "B" if bold else "R", size, rgb(color), x, HEIGHT - y, raw.decode("latin-1")))
-
-    def icon(self, name, x, y, size):
-        s = size / 32
-        self.card(x + 3 * s, y + 5 * s, 26 * s, 22 * s, BRAND, r=4 * s)
-        self.draw("1 1 1 RG %.2f w 1 J 1 j" % (2.4 * s))
-        for stroke in ICONS[name]:
-            points = ["%.2f %.2f" % (x + px * s, HEIGHT - y - py * s) for px, py in stroke]
-            self.draw(points[0] + " m " + " ".join(p + " l" for p in points[1:]) + " S")
 
     def room(self, height):
         if self.y + height > HEIGHT - BOTTOM:
@@ -196,7 +182,7 @@ def table(c, columns, rows):
 
     def header():
         c.rect(MARGIN, c.y, full, 20, colors["surface"])
-        c.rect(MARGIN, c.y + 20, full, 1.5, BRAND)
+        c.rect(MARGIN, c.y + 20, full, 1.5, colors["ink3"])
         x = MARGIN
         for label, width in columns:
             c.text(x + pad, c.y + 13, label, 8, colors["ink"], True)
@@ -242,59 +228,65 @@ def centered(c, y, text, size, color, bold=False):
     c.text((WIDTH - text_width(text, size, bold)) / 2, y, text, size, color, bold)
 
 
-def cover(c, app, icon, title, facts, tiles, notes):
-    colors, full = c.colors, WIDTH - 2 * MARGIN
+def cover(c, app, title, facts, tiles, notes):
+    colors, box = c.colors, 400
+    left = (WIDTH - box) / 2
     c.rect(0, 0, WIDTH, 6, BRAND)
-    c.icon(icon, WIDTH / 2 - 40, 104, 80)
-    centered(c, 208, app, 12, colors["ink3"], True)
-    c.y = 222
-    for line in wrap(title, 30, True, full):
-        centered(c, c.y + 28, line, 30, colors["ink"], True)
-        c.y += 36
-    c.rect(WIDTH / 2 - 24, c.y + 12, 48, 3, BRAND)
-    c.y += 40
+    # Letter-spaced small capitals, then the title between two thin rules.
+    label, gap = app.upper(), 2.2
+    x = (WIDTH - text_width(label, 10, True) - gap * (len(label) - 1)) / 2
+    for char in label:
+        c.text(x, 150, char, 10, colors["ink3"], True)
+        x += text_width(char, 10, True) + gap
+    c.rect(left, 172, box, 0.75, colors["line"])
+    c.y = 188
+    for line in wrap(title, 32, True, box + 80):
+        centered(c, c.y + 30, line, 32, colors["ink"], True)
+        c.y += 38
+    c.y += 14
+    c.rect(left, c.y, box, 0.75, colors["line"])
+    c.rect(WIDTH / 2 - 30, c.y - 1, 60, 2.5, BRAND)
+    c.y += 34
 
-    # Labels end and values start on either side of one line, so the block sits in the middle of the page.
-    rows = [(label, wrap(value, 11, True, 250)[:3]) for label, value in facts]
-    label_w = max(text_width(label, 11) for label, _ in rows)
-    value_w = max(text_width(line, 11, True) for _, lines in rows for line in lines)
-    left = (WIDTH - label_w - 18 - value_w) / 2
-    for label, lines in rows:
-        c.text(left + label_w - text_width(label, 11), c.y + 11, label, 11, colors["ink3"])
+    for label, value in facts:
+        lines = wrap(value, 11, True, box - 150)[:3]
+        c.text(left, c.y + 12, label, 11, colors["ink3"])
         for line in lines:
-            c.text(left + label_w + 18, c.y + 11, line, 11, colors["ink"], True)
-            c.y += 16
-        c.y += 6
+            c.text(left + box - text_width(line, 11, True), c.y + 12, line, 11, colors["ink"], True)
+            c.y += 15
+        c.y += 8
+        c.rect(left, c.y, box, 0.5, colors["line"])
+        c.y += 8
     c.y += 26
 
-    gap, count = 8, len(tiles)
-    w = min(98, (full - gap * (count - 1)) / count)
-    x = (WIDTH - count * w - gap * (count - 1)) / 2
-    for label, number, color in tiles:
-        c.card(x, c.y, w, 66, colors["surface"], colors["line"])
-        c.text(x + (w - text_width(str(number), 24, True)) / 2, c.y + 33, str(number), 24, colors["ink"], True)
-        label_w = text_width(label, 9) + 11
-        c.rect(x + (w - label_w) / 2, c.y + 46.5, 7, 7, colors[color])
-        c.text(x + (w - label_w) / 2 + 11, c.y + 53.5, label, 9, colors["ink2"])
-        x += w + gap
-    c.y += 92
+    w = box / len(tiles)
+    for i, (label, number, color) in enumerate(tiles):
+        middle = left + w * (i + 0.5)
+        c.text(middle - text_width(str(number), 26, True) / 2, c.y + 26, str(number), 26, colors["ink"], True)
+        c.rect(middle - 16, c.y + 36, 32, 2.5, colors[color])
+        c.text(middle - text_width(label, 9) / 2, c.y + 53, label, 9, colors["ink2"])
+    c.y += 84
     for note in notes:
-        for line in wrap(note, 9, False, 400):
-            centered(c, c.y + 9, line, 9, colors["ink3"])
-            c.y += 13
-        c.y += 7
+        for line in wrap(note, 8.5, False, box):
+            centered(c, c.y + 9, line, 8.5, colors["ink3"])
+            c.y += 12.5
+        c.y += 6
 
 
-def build(app, icon, title, facts, tiles, notes, sections, light=False):
-    """facts: (label, value). tiles: (label, count, color). sections: (heading, intro, entries), where an entry is a
+def build(app, title, facts, tiles, notes, sections, light=False):
+    """Each section starts on a new page, unless a fourth value of True lets it share the previous one.
+    facts: (label, value). tiles: (label, count, color). sections: (heading, intro, entries), where an entry is a
     plain string, a card (dict with tag, color, ref, title, rows) or a table (dict with columns, rows)."""
     c = Canvas("light" if light else "dark")
     colors, full = c.colors, WIDTH - 2 * MARGIN
-    cover(c, app, icon, title, facts, tiles, notes)
-    for name, intro, entries in [s for s in sections if s[2]]:
-        c.new_page()
-        c.icon(icon, MARGIN - 3, c.y - 4, 24)
-        c.text(MARGIN + 28, c.y + 14, name, 17, colors["ink"], True)
+    cover(c, app, title, facts, tiles, notes)
+    c.y = HEIGHT  # the first section starts on a new page
+    for name, intro, entries, *share_page in [s for s in sections if s[2]]:
+        if share_page and c.y + 130 <= HEIGHT - BOTTOM:
+            c.y += 22
+        else:
+            c.new_page()
+        c.text(MARGIN, c.y + 14, name, 17, colors["ink"], True)
         c.rect(MARGIN, c.y + 27, full, 2, BRAND)
         c.y += 42
         if intro:
